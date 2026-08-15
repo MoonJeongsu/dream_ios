@@ -1,6 +1,7 @@
 name: MoonlightSecret
 options:
   bundleIdPrefix: com.moons
+  developmentLanguage: ko
   deploymentTarget:
     iOS: "16.0"
   xcodeVersion: "15.0"
@@ -22,7 +23,7 @@ targets:
       PRODUCT_BUNDLE_IDENTIFIER: com.moons.dream
       PRODUCT_NAME: MoonlightSecret
       MARKETING_VERSION: "1.0.0"
-      CURRENT_PROJECT_VERSION: "1"
+      CURRENT_PROJECT_VERSION: "2"
       INFOPLIST_KEY_CFBundleDisplayName: "달빛 비결"
       INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
       INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -37,6 +38,8 @@ targets:
         CFBundleDisplayName: "달빛 비결"
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UIApplicationSupportsIndirectInputEvents: true
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
