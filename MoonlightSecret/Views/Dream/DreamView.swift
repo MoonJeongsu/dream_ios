@@ -4,7 +4,6 @@ struct DreamView: View {
     @EnvironmentObject private var appState: AppState
     @State private var query = ""
     @State private var results: [DreamEntry] = []
-    @State private var isReady = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,7 +32,7 @@ struct DreamView: View {
             .padding(.bottom, 8)
 
             Group {
-                if !isReady {
+                if !appState.isDreamReady {
                     ProgressView()
                         .tint(MoonlightTheme.moonGlow)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -70,10 +69,9 @@ struct DreamView: View {
                 }
             }
         }
-        .onAppear {
-            DispatchQueue.global(qos: .userInitiated).async {
-                appState.dreamRepository.seedIfNeeded()
-                DispatchQueue.main.async { isReady = true }
+        .onChange(of: appState.isDreamReady) { ready in
+            if ready {
+                results = appState.dreamRepository.search(query)
             }
         }
     }

@@ -3,17 +3,22 @@ import Foundation
 final class DreamRepository: ObservableObject {
     private let database = DreamDatabase.shared
     private let seededKey = "dreams_seeded"
+    private let seedLock = NSLock()
 
     func seedIfNeeded() {
-        guard !UserDefaults.standard.bool(forKey: seededKey) || database.count() == 0 else { return }
-        guard let url = Bundle.main.url(forResource: "dreams", withExtension: "json", subdirectory: "Data"),
+        seedLock.lock()
+        defer { seedLock.unlock() }
+
+        if UserDefaults.standard.bool(forKey: seededKey) && database.count() > 0 { return }
+        guard let url = Bundle.main.url(forResource: "dreams", withExtension: "json", subdirectory: "Data")
+            ?? Bundle.main.url(forResource: "dreams", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let json = try? JSONDecoder().decode([DreamJSON].self, from: data) else { return }
 
         let entries = json.enumerated().map { index, item in
             DreamEntry(id: Int64(index), keyword: item.keyword, interpretation: item.interpretation, fullText: item.fullText)
         }
-        database.insertAll(entries)
+        database.replaceAll(entries)
         UserDefaults.standard.set(true, forKey: seededKey)
     }
 

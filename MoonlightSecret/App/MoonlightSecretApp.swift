@@ -17,8 +17,15 @@ final class AppState: ObservableObject {
     let dreamRepository = DreamRepository()
     let lineRepository = LineRepository()
     let tojeongRepository = TojeongRepository()
+    @Published private(set) var isDreamReady = false
 
     init() {
-        dreamRepository.seedIfNeeded()
+        let repository = dreamRepository
+        DispatchQueue.global(qos: .userInitiated).async {
+            repository.seedIfNeeded()
+            DispatchQueue.main.async { [weak self] in
+                self?.isDreamReady = true
+            }
+        }
     }
 }

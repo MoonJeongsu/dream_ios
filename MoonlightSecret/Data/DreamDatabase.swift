@@ -6,6 +6,7 @@ final class DreamDatabase {
 
     private var db: OpaquePointer?
     private let queue = DispatchQueue(label: "com.moons.dream.database")
+    private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
     private init() {
         openDatabase()
@@ -20,7 +21,7 @@ final class DreamDatabase {
         let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("moons_dream.sqlite")
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        sqlite3_open(url.path, &db)
+        url.path.withCString { sqlite3_open($0, &db) }
     }
 
     private func createTable() {
@@ -52,7 +53,7 @@ final class DreamDatabase {
         }
     }
 
-    func insertAll(_ entries: [DreamEntry]) {
+    func replaceAll(_ entries: [DreamEntry]) {
         queue.sync {
             let sql = "INSERT INTO dreams (keyword, interpretation, fullText) VALUES (?, ?, ?);"
             var stmt: OpaquePointer?
@@ -60,11 +61,13 @@ final class DreamDatabase {
             defer { sqlite3_finalize(stmt) }
 
             sqlite3_exec(db, "BEGIN TRANSACTION;", nil, nil, nil)
+            sqlite3_exec(db, "DELETE FROM dreams;", nil, nil, nil)
             for entry in entries {
                 sqlite3_reset(stmt)
-                sqlite3_bind_text(stmt, 1, entry.keyword, -1, nil)
-                sqlite3_bind_text(stmt, 2, entry.interpretation, -1, nil)
-                sqlite3_bind_text(stmt, 3, entry.fullText, -1, nil)
+                sqlite3_clear_bindings(stmt)
+                bindText(stmt, index: 1, entry.keyword)
+                bindText(stmt, index: 2, entry.interpretation)
+                bindText(stmt, index: 3, entry.fullText)
                 sqlite3_step(stmt)
             }
             sqlite3_exec(db, "COMMIT;", nil, nil, nil)
@@ -79,18 +82,31 @@ final class DreamDatabase {
             WHERE keyword LIKE ? ORDER BY keyword LIMIT 300;
             """
             var stmt: OpaquePointer?
-            let pattern = "%\(query)%"
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
             defer { sqlite3_finalize(stmt) }
-            sqlite3_bind_text(stmt, 1, pattern, -1, nil)
+            bindText(stmt, index: 1, "%\(query)%")
             while sqlite3_step(stmt) == SQLITE_ROW {
-                let id = sqlite3_column_int64(stmt, 0)
-                let keyword = String(cString: sqlite3_column_text(stmt, 1))
-                let interpretation = String(cString: sqlite3_column_text(stmt, 2))
-                let fullText = String(cString: sqlite3_column_text(stmt, 3))
-                results.append(DreamEntry(id: id, keyword: keyword, interpretation: interpretation, fullText: fullText))
+                results.append(
+                    DreamEntry(
+                        id: sqlite3_column_int64(stmt, 0),
+                        keyword: columnText(stmt, index: 1),
+                        interpretation: columnText(stmt, index: 2),
+                        fullText: columnText(stmt, index: 3)
+                    )
+                )
             }
             return results
         }
+    }
+
+    private func bindText(_ stmt: OpaquePointer?, index: Int32, _ value: String) {
+        value.withCString { pointer in
+            sqlite3_bind_text(stmt, index, pointer, -1, sqliteTransient)
+        }
+    }
+
+    private func columnText(_ stmt: OpaquePointer?, index: Int32) -> String {
+        guard let pointer = sqlite3_column_text(stmt, index) else { return "" }
+        return String(cString: pointer)
     }
 }
